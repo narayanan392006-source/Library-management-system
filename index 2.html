@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management System</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .menu {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0;
+            justify-content: center;
+        }
+        .menu button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+        .menu button:hover {
+            background: #2980b9;
+        }
+        .section {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        .form-group {
+            margin-bottom: 10px;
+        }
+        input, button {
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #bdc3c7;
+        }
+        input {
+            width: 100%;
+            max-width: 300px;
+        }
+        button {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button.danger {
+            background: #e74c3c;
+        }
+        .output {
+            background: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+        .browser-controls {
+            text-align: center;
+            margin: 10px 0;
+        }
+        .browser-controls button {
+            background: #f39c12;
+            margin: 0 5px;
+        }
+        hr {
+            margin: 20px 0;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .available { background: #2ecc71; color: white; }
+        .borrowed { background: #e67e22; color: white; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background: #3498db;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📚 Library Management System</h1>
+    <div class="menu">
+        <button onclick="showSection('add')">➕ Add Book</button>
+        <button onclick="showSection('remove')">❌ Remove Book</button>
+        <button onclick="showSection('search')">🔍 Search Book</button>
+        <button onclick="showSection('borrow')">📖 Borrow Book</button>
+        <button onclick="showSection('return')">🔄 Return Book</button>
+        <button onclick="showAllBooks()">📋 Display All Books</button>
+        <button onclick="showAvailableBooks()">✅ Available Books</button>
+        <button onclick="showBrowser()">🔁 Browse Catalog</button>
+        <button onclick="showWaitingList()">⏳ Waiting List</button>
+        <button onclick="loadSampleData()">📚 Load Sample Data</button>
+    </div>
+
+    <!-- Add Book Section -->
+    <div id="add" class="section">
+        <h3>Add New Book</h3>
+        <div class="form-group"><input type="text" id="title" placeholder="Title"></div>
+        <div class="form-group"><input type="text" id="author" placeholder="Author"></div>
+        <div class="form-group"><input type="text" id="genre" placeholder="Genre"></div>
+        <button onclick="addBook()">Add Book</button>
+        <div id="addOutput" class="output"></div>
+    </div>
+
+    <!-- Remove Book Section -->
+    <div id="remove" class="section">
+        <h3>Remove Book</h3>
+        <div class="form-group"><input type="number" id="removeId" placeholder="Book ID"></div>
+        <button onclick="removeBook()">Remove</button>
+        <div id="removeOutput" class="output"></div>
+    </div>
+
+    <!-- Search Section -->
+    <div id="search" class="section">
+        <h3>Search Book</h3>
+        <select id="searchType" onchange="toggleSearchInput()">
+            <option value="id">By ID</option>
+            <option value="title">By Title (partial)</option>
+            <option value="author">By Author (partial)</option>
+        </select>
+        <div class="form-group"><input type="text" id="searchTerm" placeholder="Enter value"></div>
+        <button onclick="searchBook()">Search</button>
+        <div id="searchOutput" class="output"></div>
+    </div>
+
+    <!-- Borrow Section -->
+    <div id="borrow" class="section">
+        <h3>Borrow Book</h3>
+        <div class="form-group"><input type="number" id="borrowId" placeholder="Book ID"></div>
+        <div class="form-group"><input type="text" id="borrowerName" placeholder="Your Name"></div>
+        <button onclick="borrowBook()">Borrow</button>
+        <div id="borrowOutput" class="output"></div>
+    </div>
+
+    <!-- Return Section -->
+    <div id="return" class="section">
+        <h3>Return Book</h3>
+        <div class="form-group"><input type="number" id="returnId" placeholder="Book ID"></div>
+        <button onclick="returnBook()">Return</button>
+        <div id="returnOutput" class="output"></div>
+    </div>
+
+    <!-- Display output area (for all books, available, browser, waiting list) -->
+    <div id="displayArea" class="output" style="display: block; background: #fff; margin-top: 20px;">
+        <p>Use the buttons above to interact with the library.</p>
+    </div>
+</div>
+
+<script>
+    // ---------- DATA STRUCTURES ----------
+    // Book class
+    class Book {
+        constructor(id, title, author, genre) {
+            this.bookID = id;
+            this.title = title;
+            this.author = author;
+            this.genre = genre || "General";
+            this.isAvailable = true;
+        }
+    }
+
+    // Doubly Circular Node for Catalog
+    class DoublyNode {
+        constructor(book) {
+            this.book = book;
+            this.next = null;
+            this.prev = null;
+        }
+    }
+
+    class DoublyCircularList {
+        constructor() {
+            this.head = null;
+            this.current = null;
+            this.size = 0;
+        }
+
+        insert(book) {
+            const newNode = new DoublyNode(book);
+            if (!this.head) {
+                this.head = newNode;
+                this.head.next = this.head;
+                this.head.prev = this.head;
+                this.current = this.head;
+            } else {
+                const tail = this.head.prev;
+                tail.next = newNode;
+                newNode.prev = tail;
+                newNode.next = this.head;
+                this.head.prev = newNode;
+            }
+            this.size++;
+        }
+
+        deleteById(bookID) {
+            if (!this.head) return false;
+            let node = this.head;
+            do {
+                if (node.book.bookID === bookID) {
+                    if (this.size === 1) {
+                        this.head = null;
+                        this.current = null;
+                    } else {
+                        node.prev.next = node.next;
+                        node.next.prev = node.prev;
+                        if (node === this.head) this.head = node.next;
+                        if (node === this.current) this.current = node.next;
+                    }
+                    this.size--;
+                    return true;
+                }
+                node = node.next;
+            } while (node !== this.head);
+            return false;
+        }
+
+        searchById(bookID) {
+            if (!this.head) return null;
+            let node = this.head;
+            do {
+                if (node.book.bookID === bookID) return node.book;
+                node = node.next;
+            } while (node !== this.head);
+            return null;
+        }
+
+        searchByTitle(partialTitle) {
+            if (!this.head) return null;
+            let node = this.head;
+            do {
+                if (node.book.title.toLowerCase().includes(partialTitle.toLowerCase())) return node.book;
+                node = node.next;
+            } while (node !== this.head);
+            return null;
+        }
+
+        searchByAuthor(partialAuthor) {
+            const results = [];
+            if (!this.head) return results;
+            let node = this.head;
+            do {
+                if (node.book.author.toLowerCase().includes(partialAuthor.toLowerCase())) {
+                    results.push(node.book);
+                }
+                node = node.next;
+            } while (node !== this.head);
+            return results;
+        }
+
+        getAllBooks() {
+            const books = [];
+            if (!this.head) return books;
+            let node = this.head;
+            do {
+                books.push(node.book);
+                node = node.next;
+            } while (node !== this.head);
+            return books;
+        }
+
+        getAvailableBooks() {
+            return this.getAllBooks().filter(b => b.isAvailable);
+        }
+
+        next() {
+            if (this.current) this.current = this.current.next;
+        }
+
+        prev() {
+            if (this.current) this.current = this.current.prev;
+        }
+    }
+
+    // Singly Circular Node for Waiting List
+    class SinglyNode {
+        constructor(book, userName) {
+            this.book = book;
+            this.userName = userName;
+            this.next = null;
+        }
+    }
+
+    class SinglyCircularList {
+        constructor() {
+            this.tail = null;
+            this.size = 0;
+        }
+
+        enqueue(book, userName) {
+            const newNode = new SinglyNode(book, userName);
+            if (!this.tail) {
+                this.tail = newNode;
+                this.tail.next = this.tail;
+            } else {
+                newNode.next = this.tail.next;
+                this.tail.next = newNode;
+                this.tail = newNode;
+            }
+            this.size++;
+        }
+
+        dequeue() {
+            if (!this.tail) return null;
+            const head = this.tail.next;
+            const book = head.book;
+            if (this.tail === head) {
+                this.tail = null;
+            } else {
+                this.tail.next = head.next;
+            }
+            this.size--;
+            return book;
+        }
+
+        // Remove a specific book from waiting list and return the user name
+        dequeueSpecificBook(bookID) {
+            if (!this.tail) return null;
+            let prev = this.tail;
+            let current = this.tail.next;
+            let found = null;
+            do {
+                if (current.book.bookID === bookID) {
+                    found = current.userName;
+                    if (this.size === 1) {
+                        this.tail = null;
+                    } else {
+                        prev.next = current.next;
+                        if (current === this.tail) {
+                            this.tail = prev;
+                        }
+                    }
+                    this.size--;
+                    break;
+                }
+                prev = current;
+                current = current.next;
+            } while (current !== this.tail.next);
+            return found;
+        }
+
+        getAllEntries() {
+            const entries = [];
+            if (!this.tail) return entries;
+            let current = this.tail.next;
+            do {
+                entries.push({ book: current.book, userName: current.userName });
+                current = current.next;
+            } while (current !== this.tail.next);
+            return entries;
+        }
+    }
+
+    // ---------- LIBRARY MANAGER ----------
+    class LibraryManager {
+        constructor() {
+            this.catalog = new DoublyCircularList();
+            this.waitingList = new SinglyCircularList();
+            this.nextBookID = 1001;
+        }
+
+        addBook(title, author, genre) {
+            const newBook = new Book(this.nextBookID++, title, author, genre);
+            this.catalog.insert(newBook);
+            return newBook;
+        }
+
+        removeBook(bookID) {
+            const book = this.catalog.searchById(bookID);
+            if (!book) return false;
+            // Also remove any waiting list entries for this book (optional, but logical)
+            // We'll just delete from catalog
+            return this.catalog.deleteById(bookID);
+        }
+
+        searchById(bookID) {
+            return this.catalog.searchById(bookID);
+        }
+
+        searchByTitle(partialTitle) {
+            return this.catalog.searchByTitle(partialTitle);
+        }
+
+        searchByAuthor(partialAuthor) {
+            return this.catalog.searchByAuthor(partialAuthor);
+        }
+
+        borrowBook(bookID, userName) {
+            const book = this.catalog.searchById(bookID);
+            if (!book) return { success: false, message: `Book ID ${bookID} not found.` };
+            if (book.isAvailable) {
+                book.isAvailable = false;
+                return { success: true, message: `"${book.title}" issued to ${userName}. Return within 14 days.` };
+            } else {
+                this.waitingList.enqueue(book, userName);
+                return { success: true, message: `Book currently borrowed. Added to waiting list (position: ${this.waitingList.size}).` };
+            }
+        }
+
+        returnBook(bookID) {
+            const book = this.catalog.searchById(bookID);
+            if (!book) return { success: false, message: `Book ID ${bookID} not found.` };
+            if (!book.isAvailable) {
+                // Check waiting list
+                const nextUser = this.waitingList.dequeueSpecificBook(bookID);
+                if (nextUser) {
+                    // Automatically issue to next user (book remains borrowed)
+                    // In real system, you might want to issue it, but here we just notify.
+                    // We'll keep the book as borrowed, but we could also set available? Let's follow C logic: book stays borrowed, waiting user gets it.
+                    // Actually in original C code, the book remains borrowed and the waiting user gets it automatically.
+                    // But we need to reflect that the book is still borrowed, not available.
+                    // So no change to isAvailable.
+                    return { success: true, message: `Book returned. "${book.title}" automatically issued to ${nextUser}.` };
+                } else {
+                    book.isAvailable = true;
+                    return { success: true, message: `Book returned. "${book.title}" is now available.` };
+                }
+            } else {
+                return { success: false, message: `Book "${book.title}" was not borrowed.` };
+            }
+        }
+
+        getAllBooks() {
+            return this.catalog.getAllBooks();
+        }
+
+        getAvailableBooks() {
+            return this.catalog.getAvailableBooks();
+        }
+
+        getWaitingList() {
+            return this.waitingList.getAllEntries();
+        }
+
+        loadSampleData() {
+            const samples = [
+                ["Data Structures & Algorithms", "Thomas Cormen", "Computer Science"],
+                ["Clean Code", "Robert C. Martin", "Programming"],
+                ["The Pragmatic Programmer", "David Thomas", "Programming"],
+                ["Design Patterns", "Gang of Four", "Software Engineering"]
+            ];
+            for (let [title, author, genre] of samples) {
+                this.addBook(title, author, genre);
+            }
+        }
+    }
+
+    // ---------- GLOBAL INSTANCE ----------
+    const lib = new LibraryManager();
+
+    // ---------- UI FUNCTIONS ----------
+    function showSection(sectionId) {
+        document.querySelectorAll('.section').forEach(sec => sec.style.display = 'none');
+        document.getElementById(sectionId).style.display = 'block';
+        // Clear outputs
+        document.getElementById(sectionId + 'Output').innerHTML = '';
+    }
+
+    function addBook() {
+        const title = document.getElementById('title').value.trim();
+        const author = document.getElementById('author').value.trim();
+        const genre = document.getElementById('genre').value.trim();
+        if (!title || !author) {
+            document.getElementById('addOutput').innerHTML = '<span style="color:red">Title and Author required.</span>';
+            return;
+        }
+        const book = lib.addBook(title, author, genre);
+        document.getElementById('addOutput').innerHTML = `<span style="color:green">✅ Book added! ID: ${book.bookID}, Title: "${book.title}"</span>`;
+        document.getElementById('title').value = '';
+        document.getElementById('author').value = '';
+        document.getElementById('genre').value = '';
+    }
+
+    function removeBook() {
+        const id = parseInt(document.getElementById('removeId').value);
+        if (isNaN(id)) {
+            document.getElementById('removeOutput').innerHTML = '<span style="color:red">Enter valid Book ID.</span>';
+            return;
+        }
+        const success = lib.removeBook(id);
+        if (success) {
+            document.getElementById('removeOutput').innerHTML = `<span style="color:green">✅ Book ID ${id} removed.</span>`;
+        } else {
+            document.getElementById('removeOutput').innerHTML = `<span style="color:red">❌ Book ID ${id} not found.</span>`;
+        }
+        document.getElementById('removeId').value = '';
+    }
+
+    function toggleSearchInput() {
+        // no extra needed
+    }
+
+    function searchBook() {
+        const type = document.getElementById('searchType').value;
+        const term = document.getElementById('searchTerm').value.trim();
+        if (!term) {
+            document.getElementById('searchOutput').innerHTML = '<span style="color:red">Enter search term.</span>';
+            return;
+        }
+        let result = null;
+        let resultsArray = null;
+        if (type === 'id') {
+            const id = parseInt(term);
+            if (isNaN(id)) {
+                document.getElementById('searchOutput').innerHTML = '<span style="color:red">Enter numeric ID.</span>';
+                return;
+            }
+            result = lib.searchById(id);
+            if (result) {
+                displaySingleBook(result, document.getElementById('searchOutput'));
+            } else {
+                document.getElementById('searchOutput').innerHTML = '<span style="color:red">Book not found.</span>';
+            }
+        } else if (type === 'title') {
+            result = lib.searchByTitle(term);
+            if (result) {
+                displaySingleBook(result, document.getElementById('searchOutput'));
+            } else {
+                document.getElementById('searchOutput').innerHTML = '<span style="color:red">Book not found.</span>';
+            }
+        } else if (type === 'author') {
+            resultsArray = lib.searchByAuthor(term);
+            if (resultsArray.length) {
+                displayBookList(resultsArray, document.getElementById('searchOutput'), `Books by "${term}":`);
+            } else {
+                document.getElementById('searchOutput').innerHTML = '<span style="color:red">No books found by that author.</span>';
+            }
+        }
+    }
+
+    function displaySingleBook(book, outputDiv) {
+        const statusClass = book.isAvailable ? 'available' : 'borrowed';
+        const statusText = book.isAvailable ? 'Available' : 'Borrowed';
+        outputDiv.innerHTML = `
+            <div style="border:1px solid #ccc; padding:10px; border-radius:5px;">
+                <strong>ID:</strong> ${book.bookID}<br>
+                <strong>Title:</strong> "${book.title}"<br>
+                <strong>Author:</strong> ${book.author}<br>
+                <strong>Genre:</strong> ${book.genre}<br>
+                <strong>Status:</strong> <span class="status-badge ${statusClass}">${statusText}</span>
+            </div>
+        `;
+    }
+
+    function displayBookList(books, outputDiv, title) {
+        if (!books.length) {
+            outputDiv.innerHTML = '<span style="color:red">No books to display.</span>';
+            return;
+        }
+        let html = `<h4>${title}</h4><table><tr><th>ID</th><th>Title</th><th>Author</th><th>Genre</th><th>Status</th></tr>`;
+        books.forEach(book => {
+            const statusClass = book.isAvailable ? 'available' : 'borrowed';
+            const statusText = book.isAvailable ? 'Available' : 'Borrowed';
+            html += `<tr>
+                        <td>${book.bookID}</td>
+                        <td>${book.title}</td>
+                        <td>${book.author}</td>
+                        <td>${book.genre}</td>
+                        <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                     </tr>`;
+        });
+        html += `</table>`;
+        outputDiv.innerHTML = html;
+    }
+
+    function borrowBook() {
+        const id = parseInt(document.getElementById('borrowId').value);
+        const name = document.getElementById('borrowerName').value.trim();
+        if (isNaN(id) || !name) {
+            document.getElementById('borrowOutput').innerHTML = '<span style="color:red">Enter valid Book ID and your name.</span>';
+            return;
+        }
+        const result = lib.borrowBook(id, name);
+        const color = result.success ? 'green' : 'red';
+        document.getElementById('borrowOutput').innerHTML = `<span style="color:${color}">${result.message}</span>`;
+        document.getElementById('borrowId').value = '';
+        document.getElementById('borrowerName').value = '';
+    }
+
+    function returnBook() {
+        const id = parseInt(document.getElementById('returnId').value);
+        if (isNaN(id)) {
+            document.getElementById('returnOutput').innerHTML = '<span style="color:red">Enter valid Book ID.</span>';
+            return;
+        }
+        const result = lib.returnBook(id);
+        const color = result.success ? 'green' : 'red';
+        document.getElementById('returnOutput').innerHTML = `<span style="color:${color}">${result.message}</span>`;
+        document.getElementById('returnId').value = '';
+    }
+
+    function showAllBooks() {
+        const books = lib.getAllBooks();
+        displayBookList(books, document.getElementById('displayArea'), '📖 All Books');
+        hideAllSections();
+    }
+
+    function showAvailableBooks() {
+        const books = lib.getAvailableBooks();
+        displayBookList(books, document.getElementById('displayArea'), '✅ Available Books');
+        hideAllSections();
+    }
+
+    function showBrowser() {
+        hideAllSections();
+        const catalog = lib.catalog;
+        if (!catalog.head) {
+            document.getElementById('displayArea').innerHTML = '<p>No books in catalog. Add some first.</p>';
+            return;
+        }
+        const updateBrowserDisplay = () => {
+            const book = catalog.current.book;
+            const statusClass = book.isAvailable ? 'available' : 'borrowed';
+            const statusText = book.isAvailable ? 'Available' : 'Borrowed';
+            document.getElementById('displayArea').innerHTML = `
+                <div style="text-align:center;">
+                    <h3>📘 Browse Catalog</h3>
+                    <div style="border:1px solid #ccc; padding:20px; border-radius:10px; max-width:400px; margin:auto;">
+                        <p><strong>ID:</strong> ${book.bookID}</p>
+                        <p><strong>Title:</strong> "${book.title}"</p>
+                        <p><strong>Author:</strong> ${book.author}</p>
+                        <p><strong>Genre:</strong> ${book.genre}</p>
+                        <p><strong>Status:</strong> <span class="status-badge ${statusClass}">${statusText}</span></p>
+                    </div>
+                    <div class="browser-controls">
+                        <button onclick="browserPrev()">◀ Previous</button>
+                        <button onclick="browserNext()">Next ▶</button>
+                        <button onclick="hideBrowser()">Close Browser</button>
+                    </div>
+                </div>
+            `;
+        };
+        window.browserUpdate = updateBrowserDisplay;
+        updateBrowserDisplay();
+    }
+
+    function browserNext() {
+        lib.catalog.next();
+        if (window.browserUpdate) window.browserUpdate();
+    }
+
+    function browserPrev() {
+        lib.catalog.prev();
+        if (window.browserUpdate) window.browserUpdate();
+    }
+
+    function hideBrowser() {
+        document.getElementById('displayArea').innerHTML = '<p>Browser closed. Use menu to reopen.</p>';
+        hideAllSections();
+    }
+
+    function showWaitingList() {
+        const entries = lib.getWaitingList();
+        if (entries.length === 0) {
+            document.getElementById('displayArea').innerHTML = '<p>Waiting list is empty.</p>';
+        } else {
+            let html = `<h3>⏳ Waiting List (${entries.length} users)</h3><table><tr><th>Book Title</th><th>Requested by</th></tr>`;
+            entries.forEach(e => {
+                html += `<tr><td>${e.book.title}</td><td>${e.userName}</td></tr>`;
+            });
+            html += `</table>`;
+            document.getElementById('displayArea').innerHTML = html;
+        }
+        hideAllSections();
+    }
+
+    function loadSampleData() {
+        lib.loadSampleData();
+        document.getElementById('displayArea').innerHTML = '<p style="color:green">✅ 4 sample books loaded.</p>';
+        hideAllSections();
+    }
+
+    function hideAllSections() {
+        document.querySelectorAll('.section').forEach(sec => sec.style.display = 'none');
+    }
+
+    // Initial sample load (optional)
+    loadSampleData();
+</script>
+</body>
+</html>
