@@ -122,6 +122,17 @@
             background: #3498db;
             color: white;
         }
+        .save-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #27ae60;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: none;
+        }
     </style>
 </head>
 <body>
@@ -138,6 +149,7 @@
         <button onclick="showBrowser()">🔁 Browse Catalog</button>
         <button onclick="showWaitingList()">⏳ Waiting List</button>
         <button onclick="loadSampleData()">📚 Load Sample Data</button>
+        <button onclick="clearAllData()" style="background:#e74c3c">🗑️ Clear All Data</button>
     </div>
 
     <!-- Add Book Section -->
@@ -161,7 +173,7 @@
     <!-- Search Section -->
     <div id="search" class="section">
         <h3>Search Book</h3>
-        <select id="searchType" onchange="toggleSearchInput()">
+        <select id="searchType">
             <option value="id">By ID</option>
             <option value="title">By Title (partial)</option>
             <option value="author">By Author (partial)</option>
@@ -188,15 +200,15 @@
         <div id="returnOutput" class="output"></div>
     </div>
 
-    <!-- Display output area (for all books, available, browser, waiting list) -->
+    <!-- Display area -->
     <div id="displayArea" class="output" style="display: block; background: #fff; margin-top: 20px;">
-        <p>Use the buttons above to interact with the library.</p>
+        <p>Use the buttons above to interact with the library. Data is saved automatically!</p>
     </div>
 </div>
+<div id="saveIndicator" class="save-indicator">💾 Saved</div>
 
 <script>
     // ---------- DATA STRUCTURES ----------
-    // Book class
     class Book {
         constructor(id, title, author, genre) {
             this.bookID = id;
@@ -207,7 +219,6 @@
         }
     }
 
-    // Doubly Circular Node for Catalog
     class DoublyNode {
         constructor(book) {
             this.book = book;
@@ -317,9 +328,17 @@
         prev() {
             if (this.current) this.current = this.current.prev;
         }
+        
+        loadFromBooks(books) {
+            if (!books || books.length === 0) return;
+            for (let bookData of books) {
+                const book = new Book(bookData.bookID, bookData.title, bookData.author, bookData.genre);
+                book.isAvailable = bookData.isAvailable;
+                this.insert(book);
+            }
+        }
     }
 
-    // Singly Circular Node for Waiting List
     class SinglyNode {
         constructor(book, userName) {
             this.book = book;
@@ -347,20 +366,6 @@
             this.size++;
         }
 
-        dequeue() {
-            if (!this.tail) return null;
-            const head = this.tail.next;
-            const book = head.book;
-            if (this.tail === head) {
-                this.tail = null;
-            } else {
-                this.tail.next = head.next;
-            }
-            this.size--;
-            return book;
-        }
-
-        // Remove a specific book from waiting list and return the user name
         dequeueSpecificBook(bookID) {
             if (!this.tail) return null;
             let prev = this.tail;
@@ -396,9 +401,17 @@
             } while (current !== this.tail.next);
             return entries;
         }
+        
+        loadFromEntries(entries) {
+            if (!entries || entries.length === 0) return;
+            for (let entry of entries) {
+                const book = new Book(entry.book.bookID, entry.book.title, entry.book.author, entry.book.genre);
+                book.isAvailable = entry.book.isAvailable;
+                this.enqueue(book, entry.userName);
+            }
+        }
     }
 
-    // ---------- LIBRARY MANAGER ----------
     class LibraryManager {
         constructor() {
             this.catalog = new DoublyCircularList();
@@ -409,15 +422,16 @@
         addBook(title, author, genre) {
             const newBook = new Book(this.nextBookID++, title, author, genre);
             this.catalog.insert(newBook);
+            this.saveToLocalStorage();
             return newBook;
         }
 
         removeBook(bookID) {
             const book = this.catalog.searchById(bookID);
             if (!book) return false;
-            // Also remove any waiting list entries for this book (optional, but logical)
-            // We'll just delete from catalog
-            return this.catalog.deleteById(bookID);
+            const result = this.catalog.deleteById(bookID);
+            if (result) this.saveToLocalStorage();
+            return result;
         }
 
         searchById(bookID) {
@@ -437,9 +451,11 @@
             if (!book) return { success: false, message: `Book ID ${bookID} not found.` };
             if (book.isAvailable) {
                 book.isAvailable = false;
+                this.saveToLocalStorage();
                 return { success: true, message: `"${book.title}" issued to ${userName}. Return within 14 days.` };
             } else {
                 this.waitingList.enqueue(book, userName);
+                this.saveToLocalStorage();
                 return { success: true, message: `Book currently borrowed. Added to waiting list (position: ${this.waitingList.size}).` };
             }
         }
@@ -448,18 +464,13 @@
             const book = this.catalog.searchById(bookID);
             if (!book) return { success: false, message: `Book ID ${bookID} not found.` };
             if (!book.isAvailable) {
-                // Check waiting list
                 const nextUser = this.waitingList.dequeueSpecificBook(bookID);
                 if (nextUser) {
-                    // Automatically issue to next user (book remains borrowed)
-                    // In real system, you might want to issue it, but here we just notify.
-                    // We'll keep the book as borrowed, but we could also set available? Let's follow C logic: book stays borrowed, waiting user gets it.
-                    // Actually in original C code, the book remains borrowed and the waiting user gets it automatically.
-                    // But we need to reflect that the book is still borrowed, not available.
-                    // So no change to isAvailable.
+                    this.saveToLocalStorage();
                     return { success: true, message: `Book returned. "${book.title}" automatically issued to ${nextUser}.` };
                 } else {
                     book.isAvailable = true;
+                    this.saveToLocalStorage();
                     return { success: true, message: `Book returned. "${book.title}" is now available.` };
                 }
             } else {
@@ -490,16 +501,62 @@
                 this.addBook(title, author, genre);
             }
         }
+        
+        saveToLocalStorage() {
+            const data = {
+                books: this.getAllBooks(),
+                waitingList: this.getWaitingList(),
+                nextBookID: this.nextBookID
+            };
+            localStorage.setItem('libraryData', JSON.stringify(data));
+            this.showSaveIndicator();
+        }
+        
+        loadFromLocalStorage() {
+            const saved = localStorage.getItem('libraryData');
+            if (saved) {
+                const data = JSON.parse(saved);
+                this.catalog = new DoublyCircularList();
+                this.waitingList = new SinglyCircularList();
+                this.catalog.loadFromBooks(data.books);
+                this.waitingList.loadFromEntries(data.waitingList);
+                this.nextBookID = data.nextBookID;
+                return true;
+            }
+            return false;
+        }
+        
+        clearAllData() {
+            localStorage.removeItem('libraryData');
+            this.catalog = new DoublyCircularList();
+            this.waitingList = new SinglyCircularList();
+            this.nextBookID = 1001;
+            this.saveToLocalStorage();
+        }
+        
+        showSaveIndicator() {
+            const indicator = document.getElementById('saveIndicator');
+            indicator.style.display = 'block';
+            setTimeout(() => {
+                indicator.style.display = 'none';
+            }, 1500);
+        }
     }
 
     // ---------- GLOBAL INSTANCE ----------
     const lib = new LibraryManager();
+    
+    // Load saved data on startup
+    const loaded = lib.loadFromLocalStorage();
+    if (!loaded || lib.getAllBooks().length === 0) {
+        // Load sample data only if no data exists
+        lib.loadSampleData();
+    }
 
     // ---------- UI FUNCTIONS ----------
     function showSection(sectionId) {
         document.querySelectorAll('.section').forEach(sec => sec.style.display = 'none');
         document.getElementById(sectionId).style.display = 'block';
-        // Clear outputs
         document.getElementById(sectionId + 'Output').innerHTML = '';
     }
 
@@ -531,10 +588,6 @@
             document.getElementById('removeOutput').innerHTML = `<span style="color:red">❌ Book ID ${id} not found.</span>`;
         }
         document.getElementById('removeId').value = '';
-    }
-
-    function toggleSearchInput() {
-        // no extra needed
     }
 
     function searchBook() {
@@ -712,17 +765,24 @@
     }
 
     function loadSampleData() {
-        lib.loadSampleData();
-        document.getElementById('displayArea').innerHTML = '<p style="color:green">✅ 4 sample books loaded.</p>';
-        hideAllSections();
+        if (confirm('Load sample books? This will add 4 sample books to your library.')) {
+            lib.loadSampleData();
+            document.getElementById('displayArea').innerHTML = '<p style="color:green">✅ 4 sample books loaded and saved!</p>';
+            hideAllSections();
+        }
+    }
+    
+    function clearAllData() {
+        if (confirm('⚠️ WARNING: This will delete ALL books and waiting list data. Are you sure?')) {
+            lib.clearAllData();
+            document.getElementById('displayArea').innerHTML = '<p style="color:red">🗑️ All data cleared! Page will reload...</p>';
+            setTimeout(() => location.reload(), 1500);
+        }
     }
 
     function hideAllSections() {
         document.querySelectorAll('.section').forEach(sec => sec.style.display = 'none');
     }
-
-    // Initial sample load (optional)
-    loadSampleData();
 </script>
 </body>
 </html>
